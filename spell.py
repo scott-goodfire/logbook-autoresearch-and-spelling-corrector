@@ -21,14 +21,19 @@ def P(word, N=sum(WORDS.values())):
     "Probability of `word`."
     return WORDS[word] / N
 
-DELETE_PENALTY = 4.0  # log-prob penalty for candidates shorter than input
+DELETE_PENALTY = 4.0   # candidate shorter than input
+INSERT_BONUS   = 1.5   # candidate longer than input (typos usually drop letters)
+
+def length_score(orig_len, cand_len):
+    if cand_len < orig_len: return -DELETE_PENALTY
+    if cand_len > orig_len: return  INSERT_BONUS
+    return 0.0
 
 def correction(word):
     "Most probable spelling correction for word."
     n = len(word)
     return max(candidates(word),
-               key=lambda w: math.log(WORDS[w]) - (DELETE_PENALTY if len(w) < n else 0)
-                             if w in WORDS else -1e18)
+               key=lambda w: (math.log(WORDS[w]) + length_score(n, len(w))) if w in WORDS else -1e18)
 
 def candidates(word):
     "Generate possible spelling corrections for word."
