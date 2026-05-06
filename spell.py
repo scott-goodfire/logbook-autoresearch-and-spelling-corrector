@@ -17,6 +17,16 @@ def words(text): return re.findall(r'\w+', text.lower())
 
 WORDS = Counter(words(open('big.txt').read()))
 
+EXTRA = set()  # supplemental vocab — only used when big.txt has no candidate
+try:
+    with open('/usr/share/dict/words') as _f:
+        for _w in _f:
+            _w = _w.strip().lower()
+            if _w.isalpha() and _w not in WORDS:
+                EXTRA.add(_w)
+except FileNotFoundError:
+    pass
+
 def P(word, N=sum(WORDS.values())):
     "Probability of `word`."
     return WORDS[word] / N
@@ -40,7 +50,14 @@ def correction(word):
     if not pool:
         for w in edits2(word):
             if w in WORDS: pool[w] = 2
-    if not pool: return word
+    if not pool:
+        # fall back to supplemental vocab (lower confidence)
+        if word in EXTRA: return word
+        e1_extra = [w for w in edits1(word) if w in EXTRA]
+        if e1_extra: return e1_extra[0]
+        for w in edits2(word):
+            if w in EXTRA: return w
+        return word
     return max(pool.items(),
                key=lambda kv: math.log(WORDS[kv[0]]) + length_score(n, len(kv[0])) - DIST_PENALTY * kv[1])[0]
 
