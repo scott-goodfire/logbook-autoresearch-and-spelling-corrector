@@ -32,7 +32,7 @@ def P(word, N=sum(WORDS.values())):
     return WORDS[word] / N
 
 DELETE_PENALTY = 4.0   # candidate shorter than input
-INSERT_BONUS   = 2.0   # candidate longer than input (typos usually drop letters)
+INSERT_BONUS   = 2.5   # candidate longer than input (typos usually drop letters)
 DIST_PENALTY   = 1.0   # log-prob cost per unit of edit distance
 
 def length_score(orig_len, cand_len):
