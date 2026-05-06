@@ -23,6 +23,7 @@ def P(word, N=sum(WORDS.values())):
 
 DELETE_PENALTY = 4.0   # candidate shorter than input
 INSERT_BONUS   = 1.5   # candidate longer than input (typos usually drop letters)
+DIST_PENALTY   = 1.0   # log-prob cost per unit of edit distance
 
 def length_score(orig_len, cand_len):
     if cand_len < orig_len: return -DELETE_PENALTY
@@ -32,8 +33,16 @@ def length_score(orig_len, cand_len):
 def correction(word):
     "Most probable spelling correction for word."
     n = len(word)
-    return max(candidates(word),
-               key=lambda w: (math.log(WORDS[w]) + length_score(n, len(w))) if w in WORDS else -1e18)
+    pool = {}
+    if word in WORDS: pool[word] = 0
+    for w in edits1(word):
+        if w in WORDS and w not in pool: pool[w] = 1
+    if not pool:
+        for w in edits2(word):
+            if w in WORDS: pool[w] = 2
+    if not pool: return word
+    return max(pool.items(),
+               key=lambda kv: math.log(WORDS[kv[0]]) + length_score(n, len(kv[0])) - DIST_PENALTY * kv[1])[0]
 
 def candidates(word):
     "Generate possible spelling corrections for word."
