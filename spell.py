@@ -10,6 +10,7 @@ imports `correction` and `WORDS` from this module.
 """
 
 import re
+import math
 from collections import Counter
 
 def words(text): return re.findall(r'\w+', text.lower())
@@ -20,9 +21,14 @@ def P(word, N=sum(WORDS.values())):
     "Probability of `word`."
     return WORDS[word] / N
 
+DELETE_PENALTY = 4.0  # log-prob penalty for candidates shorter than input
+
 def correction(word):
     "Most probable spelling correction for word."
-    return max(candidates(word), key=P)
+    n = len(word)
+    return max(candidates(word),
+               key=lambda w: math.log(WORDS[w]) - (DELETE_PENALTY if len(w) < n else 0)
+                             if w in WORDS else -1e18)
 
 def candidates(word):
     "Generate possible spelling corrections for word."
