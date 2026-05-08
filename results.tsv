@@ -1,0 +1,19 @@
+commit	dev_accuracy	dev_wps	final_accuracy	status	description
+355c272	0.748148	153.4	0.675000	keep	baseline: unmodified Norvig
+08d301e	0.737037	41.8	0.672500	discard	noisy-channel all-tiers lambda=5 (below wps floor)
+c4eb510	0.774074	151.1	0.692500	keep	penalty=4.0 for candidates shorter than input
+039fc1c	0.788889	153.3	0.712500	keep	exp3: insert bonus 1.5
+2b074e7	0.629630	40.9	0.582500	discard	exp4: pool d=0/1/2 dist_penalty=1.0 (too aggressive)
+154b2d8	0.729630	41.2	0.670000	discard	exp5: pool d=0/1/2 dist_penalty=3.0 (still regresses)
+82380ab	0.703704	35.7	0.612500	discard	exp7: edits2 first-letter filter (still regresses)
+e4a52c2	0.688889	36.6	0.602500	discard	exp6: edits2 len>=n dist_penalty=2.0 (regresses)
+07f5e68	0.792593	151.9	0.717500	keep	exp8: pool d0+d1, dist_penalty=1.0
+f9666cd	0.766667	169.6	0.730000	discard	exp9: dict augment freq=1 (dev regress despite final gain)
+e8a4ac0	0.781481	166.7	0.737500	discard	exp10: dict len>=8 (dev still regresses)
+d57977e	0.807407	145.8	0.742500	keep	exp11: dict as fallback for OOV
+5a66e1b	0.811111	126.0	0.747500	keep	exp12: insert bonus 2.0
+e27e13f	0.825926	133.3	0.755000	keep	exp13: insert bonus 2.5
+2701b98	0.822222	141.3	0.752500	discard	exp14: insert bonus 3.0 (over-tuned)
+235ab13	0.818519	131.8	0.757500	discard	exp15: delete penalty 5.0 (dev regress)
+af6b2e1	0.825926	135.9	0.757500	discard	exp16: delete penalty 3.0 (tie on dev)
+ed4c646	0.822222	133.2	0.757500	discard	exp17: EXTRA fallback ranks by length (slight regress)
