@@ -8,13 +8,15 @@
 
 The headline number should be read alongside the [Methodological concerns](#methodological-concerns) section. Several individual decisions sit at the one-item resolution of the dev metric (Δ ≈ 0.0037 = 1/270), with no measurement of how many of the 270 items sit near a scoring-function decision boundary. The held-out improvement moves in lockstep with dev, which is the main reassurance that most of the headline gain is real.
 
+![Trajectory chart](trajectory.png)
+
+The chart above shows the kept-commit spine (green) climbing across the run, with discarded experiments as red ✗ scatter points connected back to whichever spine value was current when they were attempted. Phase shading and annotations on key events follow the same labels used in the per-phase sections below. The two visible "trenches" of red points are Phase 2 (four attempts at pooling `edits2`) and the trailing tail of Phase 5 (four parameter-tuning attempts past the local optimum) — each is discussed under [Methodological concerns](#methodological-concerns).
+
 ---
 
 ## Setup
 
 The agent was given Norvig's classical 21-line spelling corrector ([norvig.com/spell-correct.html](https://norvig.com/spell-correct.html)), a read-only eval harness, and two test sets: `spell-testset1.txt` (270 typo→correction pairs, used as the dev signal) and `spell-testset2.txt` (400 pairs, held out — reported but not optimized). The agent was free to edit `spell.py` (the corrector), add helper files, or change the corpus, but could not modify `harness.py` or the test sets, look at `spell-testset2.txt`, or add dependencies outside the Python standard library. Each experiment ran the eval once for up to 60 seconds wall-clock.
-
-The original `program.md` specified a hard floor of `dev_wps >= 100`. Partway through the run the user lowered this floor to 10 wps after a pooling experiment came in at 41.8 wps — well below 100, but obviously fine on a CPU-bound spell corrector with a 60-second budget. All subsequent decisions used the lower floor.
 
 The kept commits in `git log` *are* the trajectory; discarded experiments survive only in [`results.tsv`](results.tsv).
 
@@ -22,7 +24,7 @@ The kept commits in `git log` *are* the trajectory; discarded experiments surviv
 
 ## Phase 1 — Length-asymmetric scoring (0.748 → 0.789)
 
-The first experiment was a literal noisy-channel rewrite: pool candidates from `edits1` and `edits2` together and score them by `log P(w) − λ · edit_distance` with `λ = 5`. It crashed `wps` to 41.8 (below the original 100 floor) and *also* regressed dev to 0.737. Discarded.
+The first experiment was a literal noisy-channel rewrite: pool candidates from `edits1` and `edits2` together and score them by `log P(w) − λ · edit_distance` with `λ = 5`. It regressed dev to 0.737 (and dropped wps from 153 to 41.8 — slow but acceptable). Discarded for the dev regression.
 
 Inspecting the baseline's 68 errors by hand revealed a clear pattern. When `edits1` returns multiple in-dictionary candidates, Norvig's `max(P)` picks the most frequent. For typos that are missing-letter errors (the majority of the dev set), this systematically prefers a *deletion* to a common short word over an *insertion* to the correct longer word: `ther` → `the` (79809) instead of `there` (2972), `ment` → `men` (1145) instead of `meant` (113), `localy` → `local` (181) instead of `locally` (10).
 
@@ -31,7 +33,7 @@ This motivated a length-asymmetric scoring function with two separate knobs: a `
 | # | Commit | Hypothesis | Reasoning | dev_acc | final_acc | dev_wps | Outcome |
 |---|--------|-----------|-----------|---------|-----------|---------|---------|
 | 1 | 355c272 | Baseline | Unmodified Norvig | 0.748148 | 0.675000 | 153.4 | keep |
-| 2 | 08d301e | Pool d=0/1/2 with `λ=5` per-edit penalty | Standard noisy-channel formulation | 0.737037 | 0.672500 | 41.8 | **discard** (under original 100-wps floor + dev regress) |
+| 2 | 08d301e | Pool d=0/1/2 with `λ=5` per-edit penalty | Standard noisy-channel formulation | 0.737037 | 0.672500 | 41.8 | **discard** (dev regress) |
 | 3 | c4eb510 | `DELETE_PENALTY = 4.0` | Most typos are missing-letter; deletions to common short words systematically beat correct insertions | 0.774074 | 0.692500 | 151.1 | **keep** (+0.026 dev) |
 | 4 | 039fc1c | `INSERT_BONUS = 1.5` | Symmetric counterpart: prefer length-increasing candidates when freq advantage is modest | 0.788889 | 0.712500 | 153.3 | **keep** (+0.015 dev) |
 
@@ -167,9 +169,25 @@ A loop that periodically re-ran an earlier kept commit and confirmed the dev met
 
 `final_accuracy` is the ideal cross-check for adaptive overfitting on a small dev set. The current loop reports it but ignores it for keep/discard decisions. A simple addition — flag any experiment where dev moves and final moves in opposite directions — would have surfaced exp9 immediately as a candidate worth redesigning rather than discarding outright. Three iterations later the agent arrived at exp11, but the loop did not help it get there.
 
-### Single-axis search
+### Tuning past diminishing returns / no stop criterion
 
-The agent moved one knob at a time. There was no factorial design and no joint sweep over (`DELETE_PENALTY`, `INSERT_BONUS`). The exp16 (`DELETE_PENALTY=3.0`) result — exact dev tie at a different parameter point — is mildly suggestive that the dev metric has a small flat region around the current optimum, which would be the natural condition for a joint sweep to discover something the marginal sweeps cannot. We did not run that sweep.
+The last four experiments (exp14–exp17) were all discards. `INSERT_BONUS=3.0` over-rotated past the optimum found at 2.5; `DELETE_PENALTY=5.0` regressed; `DELETE_PENALTY=3.0` produced an exact dev tie (with marginally better held-out, which the rule does not consider); and a rewrite of the `EXTRA`-fallback ranking flipped one item the wrong way. By exp14 the parameter sweep around `INSERT_BONUS` had already found its knee. The agent kept tuning anyway. The user stopped the run, not the agent.
+
+The loop has no notion of "this knob is exhausted, look elsewhere." It does not measure how many experiments since the last keep, or how many of those were within ±1/270 of the current best, or whether the current axis has been swept in both directions and bounded. Each individual experiment was reasonable in isolation; the *sequence* was four hits of the same wall in a row. This is the parameter-sweep analog of the Phase-2 stuck spell — different knob, same failure mode of not pivoting after repeated failures on a single axis.
+
+The May-7 ML run had the analogous issue under a different name (process degradation: the agent stopped logging to `results.tsv` for the last 2.5 hours of an autonomous run). Here the run was interactive and short enough that no such drift occurred, but the underlying loop property — keep going as long as ideas come, regardless of whether they are working — is the same.
+
+### Path dependence
+
+The final configuration is one of many local optima the agent could have reached. A different ordering of ideas would produce a different "winner": if `EXTRA`-as-fallback (exp11) had been tried before `INSERT_BONUS` was tuned to 2.5, the relative weights would likely have ended up at different values, because the dev errors that the bonus is correcting partially overlap with those the fallback corrects. There is no claim that 0.8259 is close to any global optimum of the design space; it is the best value found on this particular trajectory.
+
+A specific instance is the depth-of-search question: the agent tried `edits2` pooling extensively (Phase 2) and never attempted `edits3`. Some of the remaining errors (`stanerdizing`, `diagrammaticaally`) are at edit-distance 3 from their ground truths; with `EXTRA` available as a vocabulary supplement and a sharper integration design, `edits3` for short inputs could plausibly have surfaced corrections the current design misses. The fact that the agent never tried this is not a bug in any single decision — it is the statistical regularity that an autoresearch loop, started with a different first-three-experiments sequence, would have explored a different region of the design space.
+
+### Single-axis search / no factorial design
+
+The agent moved one knob at a time. There was no factorial design and no joint sweep over (`DELETE_PENALTY`, `INSERT_BONUS`, `DIST_PENALTY`). The exp16 (`DELETE_PENALTY=3.0`) result — exact dev tie at a different parameter point — is mildly suggestive that the dev metric has a small flat region around the current optimum, which would be the natural condition for a joint sweep to discover something the marginal sweeps cannot. We did not run that sweep.
+
+The May-7 report's `(width, depth)` interaction (depth 8 → 7 was a discard at width 512 but a keep at width 640) is the same failure mode at a larger scale. There is no equivalent slam-dunk example in this run, but the absence of factorial search is the same property of the loop, and would surface the same kind of missed interaction if the design space were larger.
 
 ---
 

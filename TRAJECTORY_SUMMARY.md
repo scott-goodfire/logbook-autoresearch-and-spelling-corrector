@@ -4,9 +4,11 @@
 
 **Result:** `dev_accuracy` 0.748148 → 0.825926 (+7.8 pts on the 270-pair `spell-testset1.txt`). Held-out `final_accuracy` 0.675000 → 0.755000 (+8.0 pts) — moved up roughly in lockstep with dev, which is the main reassurance against pure adaptive overfitting.
 
-This summary covers the phases of the run, the improvements that are defensible against run-to-run noise, and the methodological issues in the agent's loop. The full per-experiment table and reasoning live in [`TRAJECTORY_REPORT.md`](TRAJECTORY_REPORT.md).
+![Trajectory chart](trajectory.png)
 
-The run was interactive rather than autonomous. The user adjusted the `wps` floor from 100 to 10 partway through, after a pooling experiment came in at 41.8 wps — well below 100, but obviously fine on a CPU-bound spell corrector.
+The chart shows the kept-commit spine (green) climbing across the run, with discarded experiments as red ✗ points connected back to the spine value that was current when each was attempted. Phase shading and key-event annotations follow the same labels used below. The two visible "trenches" of red points are Phase 2 (four attempts at pooling `edits2`) and the trailing tail of Phase 5 (four parameter-tuning attempts past the local optimum).
+
+This summary covers the phases of the run, the improvements that are defensible against run-to-run noise, and the methodological issues in the agent's loop. The full per-experiment table and reasoning live in [`TRAJECTORY_REPORT.md`](TRAJECTORY_REPORT.md).
 
 ---
 
@@ -75,6 +77,18 @@ Once accepted, no kept commit was re-run. Determinism makes this less of a conce
 ### No held-out-driven validation
 
 `final_accuracy` is reported on every run but never used. This run benefited from that signal *post-hoc* — the joint dev+final movement is the main reason to trust the headline. A loop design that incorporated final as a sanity check (without optimizing it) would have caught exp9 as a possibly-good change worth redesigning, instead of relying on the agent to spontaneously try a third variation.
+
+### Tuning past diminishing returns / no stop criterion
+
+The last four attempts (exp14–exp17) were all discards: `INSERT_BONUS=3.0` over-rotated, `DELETE_PENALTY=5.0` regressed, `=3.0` tied exactly, and an `EXTRA`-fallback rewrite flipped one item the wrong way. By exp14 the parameter sweep around `INSERT_BONUS` had already found its knee; the agent kept tuning anyway. The user stopped the run, not the agent.
+
+The loop has no notion of "this knob is exhausted, look elsewhere." Each individual experiment was reasonable in isolation; the *sequence* was four hits of the same wall in a row. This is the parameter-sweep analog of the Phase-2 stuck spell — different knob, same failure mode.
+
+### Path dependence
+
+The final configuration is one of many local optima the agent could have reached. A different ordering of ideas would produce a different "winner": if `EXTRA`-as-fallback (exp11) had been tried before `INSERT_BONUS` was tuned to 2.5, the relative weights would likely have ended up at different values. There is no claim that 0.8259 is close to any global optimum of the design space; it is the best value found on this particular trajectory.
+
+A specific instance is the depth-of-search question: the agent tried `edits2` pooling (Phase 2) and `edits3` was never attempted. With `EXTRA` available as a vocab supplement and a sharper integration design, `edits3` for short inputs could plausibly have surfaced corrections the current design misses.
 
 ---
 

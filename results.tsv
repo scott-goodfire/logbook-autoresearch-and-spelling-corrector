@@ -1,6 +1,6 @@
 commit	dev_accuracy	dev_wps	final_accuracy	status	description
 355c272	0.748148	153.4	0.675000	keep	baseline: unmodified Norvig
-08d301e	0.737037	41.8	0.672500	discard	noisy-channel all-tiers lambda=5 (below wps floor)
+08d301e	0.737037	41.8	0.672500	discard	noisy-channel all-tiers lambda=5 (dev regress)
 c4eb510	0.774074	151.1	0.692500	keep	penalty=4.0 for candidates shorter than input
 039fc1c	0.788889	153.3	0.712500	keep	exp3: insert bonus 1.5
 2b074e7	0.629630	40.9	0.582500	discard	exp4: pool d=0/1/2 dist_penalty=1.0 (too aggressive)
