@@ -1,0 +1,8 @@
+entity	commit	dev_accuracy	dev_wps	final_accuracy	status	measurements	description
+B2	f643a2b	0.748148	139.0	0.675000	keep	M7,M8,M9	replicated unmodified baseline; three clean harness.py runs
+EX3	a99375a	0.748148	140.9	0.675000	keep	M10,M11,M12	H11 lowercase input guard; accuracy-neutral, WPS floor held
+EX4	4ce56c9	0.748148	137.1	0.675000	keep	M13,M14,M15	H8 lru_cache on correction(); pure no-op on accuracy
+EX5	76af643	0.740741	138.7	0.675000	reject	M16,M17,M18	H15 length-delta plus prefix soft prior; deterministic dev regression
+EX6	498d69a	0.748148	142.4	0.675000	keep	M19,M20,M21	stacked H11 lowercase guard on EX4 lru_cache base; accepted aggregate no-op
+EX7	1621d1c	0.748148	138.7	0.675000	reject	M22,M23,M24	H16 sqrt(P) prior dampening alone; monotonic no-op, keep criterion failed
+EX8					failed		H10 channel-model edit-type weighting; no evaluation before user stop
